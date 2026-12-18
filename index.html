@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2457d6">
+<meta name="description" content="Offline monthly budget planner with multiple income sources, expenses and EMI tracking.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>My Monthly Budget</title>
+<style>
+:root{color-scheme:light;--bg:#f3f6fb;--card:#fff;--ink:#182230;--muted:#667085;--line:#e4e9f1;--blue:#2457d6;--green:#16834a;--amber:#a15c00;--red:#c43232}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+header{background:var(--blue);color:#fff;padding:calc(17px + env(safe-area-inset-top)) 17px 18px;position:sticky;top:0;z-index:3;box-shadow:0 2px 9px #152b5a22}
+.head{max-width:900px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px}h1{font-size:21px;margin:0}.sub{font-size:12px;opacity:.86;margin-top:3px}
+button{font:600 14px system-ui;cursor:pointer;border:0;border-radius:9px;padding:10px 13px}
+.install{background:#fff;color:var(--blue);white-space:nowrap}.wrap{max-width:900px;margin:18px auto;padding:0 14px 40px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:15px;box-shadow:0 3px 13px #17233a08;min-width:0}
+.card h2{font-size:17px;margin:0 0 5px}.desc{color:var(--muted);font-size:12px;margin-bottom:12px}
+.summary{grid-column:1/-1}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}.stat{background:#f6f8fc;border-radius:10px;padding:11px;min-width:0}.stat span{display:block;color:var(--muted);font-size:12px}.stat strong{display:block;font-size:clamp(15px,2.8vw,21px);margin-top:4px;overflow-wrap:anywhere}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(95px,130px) 36px;gap:6px;margin:8px 0;align-items:center}
+input{width:100%;min-width:0;padding:10px;border:1px solid #cfd6e2;border-radius:8px;background:#fff;color:var(--ink);font:14px system-ui}
+input:focus{outline:2px solid #bdccff;border-color:var(--blue)}.del{background:#fff0f0;color:var(--red);padding:9px 8px}
+.add{background:#eaf0ff;color:var(--blue);width:100%;margin-top:7px}.total{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:10px;margin-top:12px;font-weight:700}
+.threshold{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}.threshold input{width:75px}.hint{font-size:12px;color:var(--muted);margin-top:7px}
+.status{padding:11px;border-radius:9px;margin-top:12px;font-weight:650;font-size:13px}.good{background:#e9f7ef;color:var(--green)}.warn{background:#fff5df;color:var(--amber)}.bad{background:#ffeded;color:var(--red)}
+.bar{height:10px;background:#e8edf5;border-radius:20px;overflow:hidden;margin-top:11px}.bar>div{height:100%;background:var(--green);width:0}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.secondary{background:#edf1f7;color:#344054}.danger{background:#fff0f0;color:var(--red)}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:20px 0}.empty{color:var(--muted);font-size:13px;padding:8px 0}
+@media(max-width:650px){.grid{grid-template-columns:1fr}.summary{grid-column:auto}.stats{grid-template-columns:1fr 1fr}.head{align-items:flex-start}.row{grid-template-columns:minmax(0,1fr) 105px 34px}.wrap{margin-top:12px}}
+</style>
+</head>
+<body>
+<header><div class="head"><div><h1>My Monthly Budget</h1><div class="sub">Plan income, expenses, EMIs and savings</div></div><button id="installBtn" class="install" hidden>Install app</button></div></header>
+<main class="wrap">
+  <section class="card summary">
+    <h2>Monthly overview</h2><div class="desc">Your totals update as you edit entries.</div>
+    <div class="stats">
+      <div class="stat"><span>Total income</span><strong id="totalIncome">₹0</strong></div>
+      <div class="stat"><span>Total outgoings</span><strong id="totalOutgo">₹0</strong></div>
+      <div class="stat"><span>Remaining balance</span><strong id="balance">₹0</strong></div>
+      <div class="stat"><span>EMI / income</span><strong id="emiRatio">0%</strong></div>
+    </div>
+    <div class="bar"><div id="emiBar"></div></div>
+    <div id="emiStatus" class="status good">Add income and EMI amounts to check affordability.</div>
+    <div class="hint" id="balanceHint">Balance = income − fixed expenses − lifestyle expenses − EMIs.</div>
+  </section>
+
+  <section class="card"><h2>Income sources</h2><div class="desc">Salary, rent, business, freelance, interest, etc.</div><div id="incomeRows"></div><button class="add" data-add="income">＋ Add income source</button><div class="total"><span>Total income</span><span id="incomeSubtotal">₹0</span></div></section>
+  <section class="card"><h2>Fixed expenses</h2><div class="desc">Regular monthly commitments.</div><div id="fixedRows"></div><button class="add" data-add="fixed">＋ Add fixed expense</button><div class="total"><span>Total fixed</span><span id="fixedSubtotal">₹0</span></div></section>
+  <section class="card"><h2>Lifestyle & variable expenses</h2><div class="desc">Flexible and day-to-day spending.</div><div id="lifeRows"></div><button class="add" data-add="life">＋ Add lifestyle expense</button><div class="total"><span>Total lifestyle</span><span id="lifeSubtotal">₹0</span></div></section>
+  <section class="card"><h2>EMI commitments</h2><div class="desc">Home, car, personal, education or other loans.</div><div id="emiRows"></div><button class="add" data-add="emi">＋ Add EMI</button><div class="total"><span>Total EMIs</span><span id="emiSubtotal">₹0</span></div>
+    <div class="threshold"><label for="limit"><b>Preferred EMI limit</b></label><input id="limit" type="number" min="1" max="100" value="30"><span>% of total income</span></div>
+    <div class="hint">Budgeting guide: up to 30% target; 30–40% caution; above 40% high burden. Adjust your preferred limit as needed.</div>
+  </section>
+  <section class="card"><h2>Data & backup</h2><div class="desc">Your budget is stored locally on this device. Export a backup before changing phones or clearing browser data.</div>
+    <div class="actions"><button class="secondary" id="exportBtn">Export backup</button><button class="secondary" id="importBtn">Import backup</button><input type="file" id="importFile" accept="application/json" hidden><button class="danger" id="resetBtn">Reset sample data</button></div>
+    <div class="hint" id="saveStatus">Local storage is enabled on this device.</div>
+  </section>
+  <footer>Offline-first budget planner • No account required</footer>
+</main>
+<script>
+const KEY='my-monthly-budget-v1';
+const defaults={
+ income:[['Salary','100000'],['Rental income','15000']],
+ fixed:[['House rent','15000'],['Electricity / Water','2500'],['Internet / Mobile','1500'],['School fees','5000'],['Insurance','3000']],
+ life:[['Groceries','10000'],['Fuel / Transport','5000'],['Dining out','3000'],['Shopping','4000'],['Entertainment','2000'],['Travel / Holidays','0'],['Personal care','0'],['Medical','0'],['Gifts / Functions','0']],
+ emi:[['Home loan EMI','20000'],['Car loan EMI','8000']],
+ limit:30
+};
+let state=load();
+function id(){return (crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random()))}
+function load(){try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&v.income&&v.fixed&&v.life&&v.emi)return v}catch(e){}return structuredClone(defaults)}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(state));document.getElementById('saveStatus').textContent='Saved on this device.'}catch(e){document.getElementById('saveStatus').textContent='Could not save. Export a backup.'}}
+const fmt=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(n);
+const num=s=>Math.max(0,Number(s)||0);
+const labels={income:'Income source',fixed:'Fixed expense',life:'Lifestyle expense',emi:'EMI'};
+function renderRows(type){
+ const host=document.getElementById(type+'Rows');host.replaceChildren();
+ state[type].forEach((entry,index)=>{
+  const row=document.createElement('div');row.className='row';
+  const name=document.createElement('input');name.value=entry[0];name.placeholder=labels[type]+' name';name.setAttribute('aria-label',labels[type]+' name');
+  name.addEventListener('input',()=>{state[type][index][0]=name.value;persist()});
+  const amount=document.createElement('input');amount.type='number';amount.min='0';amount.step='1';amount.inputMode='decimal';amount.placeholder='Amount ₹';amount.value=entry[1];amount.setAttribute('aria-label',labels[type]+' amount');
+  amount.addEventListener('input',()=>{state[type][index][1]=amount.value;persist();calculate()});
+  const del=document.createElement('button');del.className='del';del.textContent='×';del.title='Delete entry';del.setAttribute('aria-label','Delete '+labels[type]);del.addEventListener('click',()=>{state[type].splice(index,1);persist();renderAll()});
+  row.append(name,amount,del);host.append(row);
+ });
+ if(!state[type].length){const empty=document.createElement('div');empty.className='empty';empty.textContent='No entries yet. Use the button below to add one.';host.append(empty)}
+}
+function total(type){return state[type].reduce((s,e)=>s+num(e[1]),0)}
+function calculate(){
+ const income=total('income'),fixed=total('fixed'),life=total('life'),emi=total('emi'),out=fixed+life+emi,balance=income-out,ratio=income?emi/income*100:0,limit=Math.min(100,Math.max(1,num(state.limit)||30));
+ document.getElementById('incomeSubtotal').textContent=fmt(income);document.getElementById('fixedSubtotal').textContent=fmt(fixed);document.getElementById('lifeSubtotal').textContent=fmt(life);document.getElementById('emiSubtotal').textContent=fmt(emi);
+ document.getElementById('totalIncome').textContent=fmt(income);document.getElementById('totalOutgo').textContent=fmt(out);document.getElementById('balance').textContent=fmt(balance);document.getElementById('emiRatio').textContent=ratio.toFixed(1)+'%';
+ document.getElementById('emiBar').style.width=Math.min(100,ratio)+'%';
+ const status=document.getElementById('emiStatus');status.className='status';
+ if(!income){status.classList.add('good');status.textContent='Add income and EMI amounts to check affordability.'}
+ else if(ratio>40){status.classList.add('bad');status.textContent='High EMI burden: EMIs are above 40% of monthly income.'}
+ else if(ratio>limit){status.classList.add('warn');status.textContent='Caution: EMI ratio is above your preferred '+limit+'% limit.'}
+ else{status.classList.add('good');status.textContent='EMIs are within your preferred '+limit+'% limit.'}
+ document.getElementById('balanceHint').textContent=balance<0?'Overspending: expenses exceed income by '+fmt(-balance)+'.':'Balance = income − fixed expenses − lifestyle expenses − EMIs.';
+}
+function renderAll(){['income','fixed','life','emi'].forEach(renderRows);document.getElementById('limit').value=state.limit??30;calculate()}
+document.querySelectorAll('[data-add]').forEach(btn=>btn.addEventListener('click',()=>{state[btn.dataset.add].push(['','']);persist();renderAll()}));
+document.getElementById('limit').addEventListener('input',e=>{state.limit=e.target.value;persist();calculate()});
+document.getElementById('exportBtn').addEventListener('click',()=>{const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='my-monthly-budget-backup.json';a.click();URL.revokeObjectURL(a.href)});
+document.getElementById('importBtn').addEventListener('click',()=>document.getElementById('importFile').click());
+document.getElementById('importFile').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const v=JSON.parse(await file.text());if(!v.income||!v.fixed||!v.life||!v.emi)throw Error('Invalid backup');state=v;persist();renderAll();document.getElementById('saveStatus').textContent='Backup imported successfully.'}catch(err){alert('Could not import this backup file.')}e.target.value=''});
+document.getElementById('resetBtn').addEventListener('click',()=>{if(confirm('Reset all entries to the sample budget? This replaces the saved data on this device.')){state=structuredClone(defaults);persist();renderAll()}});
+renderAll();
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;const b=document.getElementById('installBtn');b.hidden=false;b.onclick=async()=>{deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;b.hidden=true}});
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body></html>
